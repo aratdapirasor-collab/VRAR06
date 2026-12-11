@@ -1,38 +1,75 @@
+
 const scene = document.querySelector('a-scene');
+
 const catTarget = document.querySelector('#cat-target');
 const itemTarget = document.querySelector('#item-target');
+const foodTarget = document.querySelector('#food-target');
+
 const catMotion = document.querySelector('#cat-motion');
 const powerRing = document.querySelector('#power-ring');
+
+const magicAura = document.querySelector('#magic-aura');
+const magicCrystal = document.querySelector('#magic-crystal');
+const smokeEffect = document.querySelector('#smoke-effect');
+
 const catStatus = document.querySelector('#cat-status');
 const itemStatus = document.querySelector('#item-status');
+const foodStatus = document.querySelector('#food-status');
 const message = document.querySelector('#message');
 
 const demoMode = new URLSearchParams(location.search).has('demo');
-// เก็บสถานะการ์ดแยกกัน ทำให้ส่องใบไหนก่อนก็ได้
-const state = { catSeen: false, itemSeen: false };
-let powered = false;
 
+const state = {
+  catSeen: false,
+  itemSeen: false,
+  foodSeen: false
+};
+
+let powered = false;
+let transformed = false;
+
+// ตรวจสอบว่าเจอแมวและปลา
 function shouldPowerCat() {
-  // TODO: แก้บรรทัด return false ด้านล่าง ให้ตรวจ state.catSeen และ state.itemSeen ด้วย &&
-  // ให้คืน true เฉพาะเมื่อทั้งสองค่าเป็น true พร้อมกัน ถ้าหายไปหนึ่งใบต้องคืน false
-  return false;
+  return state.catSeen && state.itemSeen;
+}
+
+// ตรวจสอบว่าเจอครบทั้ง 3 การ์ด
+function shouldTransformCat() {
+  return shouldPowerCat() && state.foodSeen;
 }
 
 function render() {
-  // หน้าเดโม (?demo) ใช้เงื่อนไขที่เตรียมไว้ URL ปกติเรียก shouldPowerCat() ที่นิสิตเติม
-  const nextPowered = demoMode ? state.catSeen && state.itemSeen : shouldPowerCat();
-  catStatus.textContent = state.catSeen ? 'พบแล้ว' : 'ยังไม่พบ';
-  itemStatus.textContent = state.itemSeen ? 'พบแล้ว' : 'ยังไม่พบ';
+  const nextPowered = demoMode
+    ? state.catSeen && state.itemSeen
+    : shouldPowerCat();
 
+  const nextTransformed = shouldTransformCat();
+
+  // แสดงสถานะการ์ด
+  catStatus.textContent =
+    state.catSeen ? 'พบแล้ว' : 'ยังไม่พบ';
+
+  itemStatus.textContent =
+    state.itemSeen ? 'พบแล้ว' : 'ยังไม่พบ';
+
+  foodStatus.textContent =
+    state.foodSeen ? 'พบแล้ว' : 'ยังไม่พบ';
+
+  // เปิดและปิดพลังแมว
   if (nextPowered !== powered) {
     powered = nextPowered;
+
     powerRing.setAttribute('visible', powered);
-    message.classList.toggle('powered', powered);
 
     if (powered) {
       catMotion.setAttribute('animation__power', {
-        property: 'position', from: '0 0 0', to: '0 0.12 0',
-        dur: 420, dir: 'alternate', loop: true, easing: 'easeInOutSine'
+        property: 'position',
+        from: '0 0 0',
+        to: '0 0.12 0',
+        dur: 420,
+        dir: 'alternate',
+        loop: true,
+        easing: 'easeInOutSine'
       });
     } else {
       catMotion.removeAttribute('animation__power');
@@ -40,39 +77,75 @@ function render() {
     }
   }
 
-  if (powered) {
-    message.textContent = 'แมวได้พลังแล้ว!';
-  } else if (state.catSeen && state.itemSeen) {
-    message.textContent = 'พบทั้งสองใบแล้ว · เติม TODO ให้แมวตอบสนอง';
+  // แปลงร่างเมื่อเจอครบ 3 ใบ
+  if (nextTransformed !== transformed) {
+    transformed = nextTransformed;
+
+    // แสดงแสงออร่า คริสตัล และควัน
+    magicAura.setAttribute('visible', transformed);
+    magicCrystal.setAttribute('visible', transformed);
+    smokeEffect.setAttribute('visible', transformed);
+
+    if (transformed) {
+      // หมุนคริสตัล
+      magicCrystal.setAttribute('animation__spin', {
+        property: 'rotation',
+        to: '0 360 0',
+        dur: 2000,
+        loop: true,
+        easing: 'linear'
+      });
+    } else {
+      magicCrystal.removeAttribute('animation__spin');
+    }
+  }
+
+  // แสดงข้อความ
+  if (transformed) {
+    message.textContent = '✨ แมวแปลงร่างเป็น Magic Cat แล้ว!';
+  } else if (powered) {
+    message.textContent = 'แมวได้รับพลังแล้ว! รอการ์ดคริสตัล';
   } else if (state.catSeen) {
-    message.textContent = 'แมวรอไอเท็ม · ขยับการ์ดไอเท็มเข้ากล้อง';
+    message.textContent = 'แมวรอไอเท็มปลา';
   } else if (state.itemSeen) {
-    message.textContent = 'พบไอเท็ม · ขยับการ์ดแมวเข้ากล้อง';
+    message.textContent = 'พบปลาแล้ว รอการ์ดแมว';
   } else {
-    message.textContent = 'ส่องการ์ดแมวหรือการ์ดไอเท็ม';
+    message.textContent = 'ส่องการ์ดแมว ปลา หรือคริสตัล';
   }
 }
 
-// key ระบุว่าจะอัปเดต catSeen หรือ itemSeen ตามการ์ดที่ส่งเข้ามา
+// ตรวจจับการ์ดแต่ละใบ
 function watchTarget(target, key) {
-  // พบการ์ดใบนี้ ให้ตั้งสถานะเป็น true แล้วตรวจเงื่อนไขทั้งคู่อีกครั้ง
+  if (!target) {
+    console.error('ไม่พบ Target:', key);
+    return;
+  }
+
   target.addEventListener('targetFound', () => {
     state[key] = true;
     render();
   });
-  // ติดตามการ์ดใบนี้ไม่ได้แล้ว ให้ตั้งสถานะเป็น false แล้วอัปเดตหน้าจอและพลังของแมว
+
   target.addEventListener('targetLost', () => {
     state[key] = false;
     render();
   });
 }
 
+// เชื่อมต่อการ์ดทั้ง 3 ใบ
 watchTarget(catTarget, 'catSeen');
 watchTarget(itemTarget, 'itemSeen');
+watchTarget(foodTarget, 'foodSeen');
+
 scene.addEventListener('arReady', render);
+
 scene.addEventListener('arError', () => {
-  message.textContent = 'เปิด AR ไม่ได้ · ตรวจสิทธิ์กล้องและพาธไฟล์ .mind';
+  message.textContent =
+    'เปิด AR ไม่ได้ · ตรวจสอบกล้องและไฟล์ .mind';
 });
+
+// ตรวจสอบ HTTPS
 if (!window.isSecureContext) {
-  message.textContent = 'เปิดผ่านลิงก์ HTTPS ของ GitHub Pages เพื่อใช้กล้อง';
+  message.textContent =
+    'เปิดผ่าน HTTPS เพื่อใช้งานกล้อง';
 }
